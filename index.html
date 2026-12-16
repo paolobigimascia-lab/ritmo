@@ -165,6 +165,11 @@ textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-rad
 .spbtn{flex-wrap:wrap;gap:6px}
 .sbtn{border:1px solid #5a5e64;background:none;color:#f1efea;border-radius:10px;padding:8px 12px;font-weight:600;min-height:44px}
 .spb1{border:1px solid var(--hot);background:none;color:inherit;border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;min-height:40px;margin-left:auto;white-space:nowrap}
+.pick{display:grid;gap:10px;padding-block:14px}.pick h2{margin:0;font-size:20px}
+.pk3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pk2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pkb{font:inherit;text-align:left;border:2px solid var(--rub);background:var(--card,transparent);color:inherit;border-radius:12px;padding:10px;display:grid;gap:2px;min-height:64px}
+.pkb b{font-family:var(--d);font-size:20px;line-height:1.1}.pkb span{font-size:12px;opacity:.8}.pkb.sm{min-height:48px}.pkb.sm b{font-size:15px}
+.pkb.next{border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
 </style>
 </head>
 <body>
@@ -411,7 +416,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 // ---------- timer unico (orologio vero, regge lo schermo spento) ----------
 let T=null; // {end,total,onTick,onEnd,last}
-setInterval(()=>{if(W){const c=$("#woClock");if(c)c.textContent=mmss((Date.now()-W.start)/1000)}
+setInterval(()=>{if(W){const c=$("#woClock");if(c)c.textContent=W.start?mmss((Date.now()-W.start)/1000):"0:00"}
  if(!T)return;const left=Math.ceil((T.end-Date.now())/1000);if(left!==T.last){T.last=left;if(left<=0){const f=T.onEnd;T=null;f&&f();return}T.onTick&&T.onTick(left)}},200);
 function runTimer(sec,onTick,onEnd){T={end:Date.now()+sec*1000,total:sec,onTick,onEnd,last:null}}
 function stopTimer(){T=null}
@@ -439,6 +444,10 @@ function askStart(rid){const r=R[rid];let pain=null;
    box.querySelector("#pW").innerHTML=pain>=4&&rid!=="D"?`<div class="alert"><b>Oggi meglio la Ripresa dolce.</b> Con dolore da 4 in su la forza aspetta: fai mobilità, pavimento pelvico e una camminata. <button class="big" style="margin-top:8px" id="toD">Passa alla Ripresa dolce</button></div>`:"";
    const td=box.querySelector("#toD");if(td)td.onclick=()=>{closeDlg();startWO("D",pain)}};
   box.querySelector("#go").onclick=()=>{closeDlg();startWO(rid,pain)};box.querySelector("#no").onclick=closeDlg})}
+function openRoutine(rid){if(W&&W.routine!==rid){if(!W.start){W=null}else{toast("Hai già una seduta aperta: chiudila con Termina o Annulla seduta.");openWO();return}}
+ if(!W){W=buildW(rid,null);W.start=null;persist()}openWO()}
+function closeWO(){if(SPX.timer)spPause();stopTimer();hideRest();stopMusic();if(!W.start){W=null;try{localStorage.removeItem("ritmo-draft")}catch(e){}dbDel("draft")}
+ $("#wo").hidden=true;document.body.style.overflow="";keepAlive();render()}
 function startWO(rid,pain){initAudio();W=buildW(rid,pain);persist();openWO();say("pronto")}
 function openWO(){$("#wo").hidden=false;document.body.style.overflow="hidden";drawWO();keepAlive()}
 
@@ -452,8 +461,8 @@ function nextAfter(bi,ii,si){for(let B=bi;B<W.blocks.length;B++){const b=W.block
 function nextName(n){if(!n)return"";if(n.guided)return W.blocks[n.b].t;return XB[W.blocks[n.b].items[n.i].x].n}
 
 function drawWO(){if(!W)return;const el=$("#wo");const y=el.scrollTop;
- el.innerHTML=`<div class="wohead"><div class="wrap"><div><h2>${esc(W.title)}</h2><span class="clock" id="woClock">${mmss((Date.now()-W.start)/1000)}</span></div>
-  <div class="row" style="margin-left:auto"><button class="hbtn musicbtn" id="mus" aria-pressed="${!!music}">Musica</button><button class="hbtn go" id="fin">Termina</button></div></div></div>
+ el.innerHTML=`<div class="wohead"><div class="wrap"><div><h2>${esc(W.title)}</h2><span class="clock" id="woClock">${W.start?mmss((Date.now()-W.start)/1000):"0:00"}</span></div>
+  <div class="row" style="margin-left:auto"><button class="hbtn musicbtn" id="mus" aria-pressed="${!!music}">Musica</button><button class="hbtn" id="woX">✕ Chiudi</button><button class="hbtn go" id="fin">Termina</button></div></div></div>
  <div class="wrap">${spGoHTML()}${spHTML()}${W.blocks.map((b,bi)=>`<section class="blk"><h3>${esc(b.t)} <small>${esc(b.time)}</small><button class="spb1" data-sp="blk" data-b="${bi}">▶ Avvia</button></h3>${b.note?`<p class="mut small" style="margin:4px 0 0">${esc(b.note)}</p>`:""}
   ${b.guided?guidedHTML(b,bi):b.items.map((it,ii)=>itemHTML(it,bi,ii)).join("")}
   ${bi===1&&W.routine!=="C"&&W.routine!=="D"?"":""}</section>`).join("")}
@@ -562,6 +571,8 @@ function spFinish(){spHalt();const all=W.play.sc.t==="all";W.play=null;persist()
  const box=spE("spp");box.hidden=false;spE("spc").className="cue on";spE("spc").textContent="Finito!";spE("spn").textContent=all?"Bravo. Premi Termina per salvare la seduta.":"Bravo. Scegli il prossimo blocco o esercizio.";spE("spx").textContent="";spE("spb").style.width="100%";
  spE("spP").textContent="✓ Chiudi";spE("spP").dataset.close="1";spE("spR").hidden=true}
 $("#wo").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!W)return;const sp=b.dataset.sp;
+ if(b.id==="woX")return closeWO();
+ if(!W.start&&(["all","blk","ex"].includes(sp)||["chk","hold","time","kegel"].includes(b.dataset.act))){W.start=Date.now();persist()}
  if(sp==="all")return spStart({t:"all"});
  if(sp==="blk")return spStart({t:"blk",b:+b.dataset.b});
  if(sp==="ex")return spStart({t:"ex",b:+b.dataset.b,i:+b.dataset.i});
@@ -623,7 +634,7 @@ function pickEx(){const rip=S.settings.ripresa;
 function discardDlg(){dlg(`<h3>Annullare la seduta?</h3><p style="margin:0">Le serie segnate oggi non vengono salvate.</p><div class="row"><button class="big" id="y">Sì, annulla</button><button class="big alt" id="no">Continua ad allenarti</button></div>`,box=>{
  box.querySelector("#no").onclick=closeDlg;box.querySelector("#y").onclick=()=>{closeDlg();endWO()}})}
 function endWO(){stopTimer();hideRest();stopMusic();W=null;try{localStorage.removeItem("ritmo-draft")}catch(e){}dbDel("draft");$("#wo").hidden=true;document.body.style.overflow="";keepAlive();render()}
-function finishDlg(){let pain=null,feel="";const done=W.blocks.reduce((a,b)=>a+b.items.reduce((c,it)=>c+it.sets.filter(s=>s.done).length,0)+(b.guided?b.gdone:0),0);
+function finishDlg(){if(!W.start)W.start=Date.now();let pain=null,feel="";const done=W.blocks.reduce((a,b)=>a+b.items.reduce((c,it)=>c+it.sets.filter(s=>s.done).length,0)+(b.guided?b.gdone:0),0);
  dlg(`<h3>Fine seduta</h3><p style="margin:0"><b>${mmss((Date.now()-W.start)/1000)}</b> di allenamento, <b>${done}</b> tra serie e fasi completate.</p>
  <p class="mut" style="margin:0">Schiena adesso, da 0 a 10:</p><div class="scale" id="pS">${[...Array(11)].map((_,i)=>`<button aria-pressed="false" data-v="${i}">${i}</button>`).join("")}</div>
  <p class="mut" style="margin:0">Com'è andata?</p><div class="seg" id="fS">${["Facile","Giusta","Dura"].map(x=>`<button aria-pressed="false">${x}</button>`).join("")}</div>
@@ -656,14 +667,17 @@ function rtCard(rid,isNext){const r=RR(rid);const ex=[];r.blocks.forEach(b=>{if(
 function render(){$("#statoPill").textContent=S.settings.ripresa?"In ripresa":"Scheda piena";$("#statoPill").hidden=false;
  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===view?"page":"false"));
  const m=$("#main");m.innerHTML=({oggi:vOggi,schede:vSchede,storico:vStorico,progressi:vProg,profilo:vProfilo})[view]();
- m.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{if(W){openWO();return}askStart(b.dataset.start)});
+ m.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>openRoutine(b.dataset.start));
  (bindV[view]||(()=>{}))(m)}
 function vOggi(){const ws=weekStart();const wkS=S.sessions.filter(s=>s.start>=ws.getTime());const inWeek=wkS.filter(s=>!/^C/.test(s.routine)).length,walks=wkS.filter(s=>/^C/.test(s.routine)).length;const todayDone=S.sessions.some(s=>dkey(s.start)===dkey(Date.now()));
  let nx=curLevel()==="dolce"?"D":nextAB();if(inWeek>=3&&walks<2)nx="C";const last=S.sessions[S.sessions.length-1];const days=[...Array(7)].map((_,i)=>{const d=new Date(ws);d.setDate(d.getDate()+i);return d});
  const doneDays=new Set(S.sessions.filter(s=>!/^C/.test(s.routine)).map(s=>dkey(s.start))),walkDays=new Set(S.sessions.filter(s=>/^C/.test(s.routine)).map(s=>dkey(s.start)));const today=dkey(Date.now());
- return`<section class="hero"><div class="wrap"><div><span class="mut" style="color:inherit;opacity:.8;font-weight:600">${dlabel(Date.now())}</span>
-  <h1>${W?"Seduta in corso":inWeek>=3&&walks>=2?"Settimana completa":"Oggi: "+esc(R[nx].n)}</h1><p>${W?"Hai una seduta aperta: riprendila da dove eri.":inWeek>=3&&walks>=2?"3 allenamenti e 2 camminate fatti. Riposo, o una passeggiata in più se ti va.":nx==="C"?"I 3 allenamenti della settimana sono fatti: ora le camminate. 20-30 minuti, poi pavimento pelvico.":esc(R[nx].sub)+". Prima il riscaldamento, alla fine pavimento pelvico. Voce e recuperi partono da soli."+(todayDone?" Oggi hai già fatto una seduta: se vuoi, oggi solo camminata.":"")}</p>
-  <div class="row" style="margin-top:14px"><button class="big" data-start="${W?W.routine:nx}">${W?"Riprendi":"Inizia "+esc(R[nx].n)}</button>${W?"":`<button class="big alt" data-start="D">Schiena delicata: Ripresa dolce</button>`}</div></div>
+ return`<div class="wrap pick"><h2>Scegli la seduta</h2><div class="pk3">${["A","B","X"].map(r=>`<button class="pkb${r===nx?" next":""}" data-start="${r}"><b>${esc(R[r].n)}</b><span>${esc(R[r].sub)}</span></button>`).join("")}</div>
+ <div class="pk2">${["C","CP","D"].map(r=>`<button class="pkb sm" data-start="${r}"><b>${esc(R[r].n)}</b></button>`).join("")}</div>
+ <p class="mut small" style="margin:0">Tocca una seduta: si apre la scheda. Parte solo quando premi ▶.</p></div>
+ <section class="hero"><div class="wrap"><div><span class="mut" style="color:inherit;opacity:.8;font-weight:600">${dlabel(Date.now())}</span>
+  <h1>${W?"Seduta in corso":inWeek>=3&&walks>=2?"Settimana completa":"Oggi: "+esc(R[nx].n)}</h1><p>${W?"Hai una seduta aperta: riprendila da dove eri.":inWeek>=3&&walks>=2?"3 allenamenti e 2 camminate fatti. Riposo, o una passeggiata in più se ti va.":nx==="C"?"I 3 allenamenti della settimana sono fatti: ora le camminate. 20-30 minuti, poi pavimento pelvico.":esc(R[nx].sub)+". Dal riscaldamento al pavimento pelvico. Parte solo quando premi ▶."+(todayDone?" Oggi hai già fatto una seduta: se vuoi, oggi solo camminata.":"")}</p>
+  <div class="row" style="margin-top:14px"><button class="big" data-start="${W?W.routine:nx}">${W?"Riprendi":"Apri "+esc(R[nx].n)}</button>${W?"":`<button class="big alt" data-start="D">Schiena delicata: Ripresa dolce</button>`}</div></div>
   <div class="fig">${figSvg(nx==="A"?"pushinc":nx==="C"?"camminata":"remel")}</div></div></section>
  <div class="wrap">${W?"":checkinHTML()}<section class="sec"><h2>Questa settimana · ${inWeek} di 3 allenamenti · ${walks} di 2 camminate</h2>
   <div class="week">${days.map(d=>`<div>${GG[d.getDay()]}<b class="${doneDays.has(dkey(d))?"on":walkDays.has(dkey(d))?"walk":""}${dkey(d)===today?" today":""}">${d.getDate()}</b></div>`).join("")}</div>
