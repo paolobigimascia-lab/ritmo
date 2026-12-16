@@ -383,7 +383,8 @@ const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%
 const fmtSec=s=>s>=60?(s%60?mmss(s):s/60+" min"):s+" s";
 function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
 const lastAB=()=>{for(let i=S.sessions.length-1;i>=0;i--){const r=S.sessions[i].routine;if(r==="A"||r==="B")return S.sessions[i]}return null};
-const nextAB=()=>{const ws=weekStart().getTime();const fatte=S.sessions.filter(s=>s.start>=ws).map(s=>s.routine);return ["A","B","X"].find(r=>!fatte.includes(r))||"A"};
+const CAL={1:"A",2:"C",3:"B",4:"C",5:"X"};const isWE=()=>[0,6].includes(new Date().getDay());
+const nextAB=()=>CAL[new Date().getDay()]||"A";
 function weekStart(d=new Date()){d=new Date(d);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
 function prevOf(x){for(let i=S.sessions.length-1;i>=0;i--){const e=(S.sessions[i].items||[]).find(it=>it.x===x&&it.sets.some(s=>s.done));if(e)return e.sets.filter(s=>s.done)}return null}
 function setTxt(ex,s){if(!s)return"–";if(ex.t==="reps")return s.reps+(ex.side?"/lato":"")+(ex.load==="kg"?" × "+(s.kg||0)+" kg":ex.load==="band"?" · "+(s.band||""):"");if(ex.t==="hold")return s.reps+(ex.side?"/lato":"")+" × "+s.hold+" s";if(ex.t==="kegel")return s.reps+" ×";return fmtSec(s.sec)}
@@ -647,7 +648,7 @@ function finishDlg(){if(!W.start)W.start=Date.now();let pain=null,feel="";const 
   box.querySelector("#sv").onclick=()=>{const items=[];W.blocks.forEach(b=>{if(b.guided)b.guided.slice(0,b.gdone).forEach(([x,sec])=>items.push({x,sets:[{sec,done:true}]}));b.items.forEach(it=>items.push({x:it.x,tag:it.tag,sets:it.sets}))});
    const ses={kind:"session",id:"s"+W.start,routine:W.routine,title:W.title,start:W.start,end:Date.now(),painBefore:W.painBefore,painAfter:pain,feel,note:box.querySelector("#nt").value.trim(),items};
    const recs=newRecords(ses);S.sessions.push(ses);saveCache();dbSet(ses.id,ses);closeDlg();say("fine");endWO();
-   toast(recs.length?"Nuovo record: "+recs.join(", "):"Seduta salvata. Prossima: "+R[nextAB()].n)}})}
+   toast(recs.length?"Nuovo record: "+recs.join(", "):"Seduta salvata.")}})}
 function bestOf(x,list){let b=0;list.forEach(s=>(s.items||[]).filter(i=>i.x===x).forEach(i=>i.sets.filter(t=>t.done).forEach(t=>{const v=XB[x].load==="kg"?(t.kg||0)*100+(t.reps||0):(t.reps||0);if(v>b)b=v})));return b}
 function newRecords(ses){const out=[];(ses.items||[]).forEach(i=>{const ex=XB[i.x];if(!ex||ex.t!=="reps")return;const old=bestOf(i.x,S.sessions);const nw=bestOf(i.x,[ses]);if(old>0&&nw>old&&!out.includes(ex.n))out.push(ex.n)});return out}
 
@@ -670,13 +671,13 @@ function render(){$("#statoPill").textContent=S.settings.ripresa?"In ripresa":"S
  m.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>openRoutine(b.dataset.start));
  (bindV[view]||(()=>{}))(m)}
 function vOggi(){const ws=weekStart();const wkS=S.sessions.filter(s=>s.start>=ws.getTime());const inWeek=wkS.filter(s=>!/^C/.test(s.routine)).length,walks=wkS.filter(s=>/^C/.test(s.routine)).length;const todayDone=S.sessions.some(s=>dkey(s.start)===dkey(Date.now()));
- let nx=curLevel()==="dolce"?"D":nextAB();if(inWeek>=3&&walks<2)nx="C";const last=S.sessions[S.sessions.length-1];const days=[...Array(7)].map((_,i)=>{const d=new Date(ws);d.setDate(d.getDate()+i);return d});
+ let nx=nextAB();if(curLevel()==="dolce"&&nx!=="C")nx="D";if(!isWE()&&nx!=="C"&&S.sessions.some(s=>s.routine===nx&&dkey(s.start)===dkey(Date.now())))nx="C";const last=S.sessions[S.sessions.length-1];const days=[...Array(7)].map((_,i)=>{const d=new Date(ws);d.setDate(d.getDate()+i);return d});
  const doneDays=new Set(S.sessions.filter(s=>!/^C/.test(s.routine)).map(s=>dkey(s.start))),walkDays=new Set(S.sessions.filter(s=>/^C/.test(s.routine)).map(s=>dkey(s.start)));const today=dkey(Date.now());
  return`<div class="wrap pick"><h2>Scegli la seduta</h2><div class="pk3">${["A","B","X"].map(r=>`<button class="pkb${r===nx?" next":""}" data-start="${r}"><b>${esc(R[r].n)}</b><span>${esc(R[r].sub)}</span></button>`).join("")}</div>
  <div class="pk2">${["C","CP","D"].map(r=>`<button class="pkb sm" data-start="${r}"><b>${esc(R[r].n)}</b></button>`).join("")}</div>
  <p class="mut small" style="margin:0">Tocca una seduta: si apre la scheda. Parte solo quando premi ▶.</p></div>
  <section class="hero"><div class="wrap"><div><span class="mut" style="color:inherit;opacity:.8;font-weight:600">${dlabel(Date.now())}</span>
-  <h1>${W?"Seduta in corso":inWeek>=3&&walks>=2?"Settimana completa":"Oggi: "+esc(R[nx].n)}</h1><p>${W?"Hai una seduta aperta: riprendila da dove eri.":inWeek>=3&&walks>=2?"3 allenamenti e 2 camminate fatti. Riposo, o una passeggiata in più se ti va.":nx==="C"?"I 3 allenamenti della settimana sono fatti: ora le camminate. 20-30 minuti, poi pavimento pelvico.":esc(R[nx].sub)+". Dal riscaldamento al pavimento pelvico. Parte solo quando premi ▶."+(todayDone?" Oggi hai già fatto una seduta: se vuoi, oggi solo camminata.":"")}</p>
+  <h1>${W?"Seduta in corso":isWE()?"Oggi riposo":"Oggi: "+esc(R[nx].n)}</h1><p>${W?"Hai una seduta aperta: riprendila da dove eri.":isWE()?"Sabato e domenica riposo. Lunedì tocca alla Seduta A.":inWeek>=3&&walks>=2?"3 allenamenti e 2 camminate fatti. Riposo, o una passeggiata in più se ti va.":nx==="C"?"Oggi camminata svelta, circa 40 minuti, poi pavimento pelvico. Se piove: Camminata in casa.":esc(R[nx].sub)+". Dal riscaldamento al pavimento pelvico. Parte solo quando premi ▶."+(todayDone?" Oggi hai già fatto una seduta: se vuoi, oggi solo camminata.":"")}</p>
   <div class="row" style="margin-top:14px"><button class="big" data-start="${W?W.routine:nx}">${W?"Riprendi":"Apri "+esc(R[nx].n)}</button>${W?"":`<button class="big alt" data-start="D">Schiena delicata: Ripresa dolce</button>`}</div></div>
   <div class="fig">${figSvg(nx==="A"?"pushinc":nx==="C"?"camminata":"remel")}</div></div></section>
  <div class="wrap">${W?"":checkinHTML()}<section class="sec"><h2>Questa settimana · ${inWeek} di 3 allenamenti · ${walks} di 2 camminate</h2>
